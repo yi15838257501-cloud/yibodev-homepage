@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>NEON VOID 3D · 霓虹虚空</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#05010f;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#e8f6ff;user-select:none}
+  #game{position:fixed;inset:0}
+  canvas.webgl{display:block}
+  .hud{position:fixed;z-index:10;pointer-events:none}
+  #topbar{top:12px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .panel{background:rgba(8,4,32,.62);border:1px solid rgba(0,240,255,.45);border-radius:12px;padding:10px 14px;box-shadow:0 0 18px rgba(0,240,255,.25),inset 0 0 18px rgba(255,0,200,.08);backdrop-filter:blur(4px)}
+  #title{font-size:20px;font-weight:900;letter-spacing:2px;color:#0ff;text-shadow:0 0 10px #0ff,0 0 22px #f0f}
+  #subtitle{font-size:12px;color:#ffb3ec;margin-top:2px}
+  #stats{text-align:right;font-size:14px;line-height:1.55}
+  #stats b{color:#ffe95e;font-size:17px}
+  #zoneName{color:#7df9ff;font-weight:700}
+  #bars{left:14px;bottom:14px;width:min(340px,52vw)}
+  .barRow{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px}
+  .barRow span{width:52px;text-align:right;color:#bfefff}
+  .bar{flex:1;height:14px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);border-radius:8px;overflow:hidden}
+  .fill{height:100%;width:100%;transition:width .15s}
+  #hpFill{background:linear-gradient(90deg,#ff2e63,#ff7b54);box-shadow:0 0 12px #ff2e63}
+  #enFill{background:linear-gradient(90deg,#00c2ff,#7c4dff);box-shadow:0 0 12px #00c2ff}
+  #xpFill{background:linear-gradient(90deg,#00ffa3,#c6ff00);box-shadow:0 0 12px #00ffa3}
+  #comboBox{right:14px;bottom:14px;text-align:right;min-width:150px}
+  #combo{font-size:30px;font-weight:900;color:#ffe95e;text-shadow:0 0 14px #ff9500}
+  #frenzy{font-size:13px;color:#ff9f1a;font-weight:700;min-height:18px}
+  #cool{font-size:12px;color:#bfefff;line-height:1.6}
+  #minimapWrap{top:110px;right:14px;padding:6px}
+  #minimap{display:block;width:132px;height:132px}
+  #bossWrap{top:14px;left:50%;transform:translateX(-50%);width:min(560px,72vw);display:none;text-align:center}
+  #bossName{font-weight:900;letter-spacing:3px;color:#ff3860;text-shadow:0 0 12px #ff3860;margin-bottom:5px}
+  #bossBar{height:16px}
+  #bossFill{background:linear-gradient(90deg,#ff004c,#ff9500);box-shadow:0 0 16px #ff004c}
+  #banner{top:26%;left:50%;transform:translate(-50%,-50%);font-size:clamp(28px,6vw,54px);font-weight:900;letter-spacing:4px;color:#fff;text-shadow:0 0 18px #0ff,0 0 40px #f0f;opacity:0;transition:opacity .25s;text-align:center;white-space:nowrap}
+  #hint{bottom:14px;left:50%;transform:translateX(-50%);font-size:12px;color:#9fd8ff;background:rgba(5,2,24,.55);padding:6px 12px;border-radius:999px;border:1px solid rgba(0,240,255,.3);white-space:nowrap}
+  .overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(30,0,70,.55),rgba(2,0,12,.88));padding:16px}
+  .card{max-width:760px;width:100%;text-align:center;background:rgba(10,4,40,.82);border:1px solid rgba(0,240,255,.6);border-radius:20px;padding:30px 28px;box-shadow:0 0 40px rgba(255,0,255,.35)}
+  .card h1{font-size:clamp(34px,7vw,58px);letter-spacing:4px;color:#0ff;text-shadow:0 0 16px #0ff,0 0 42px #f0f}
+  .card h2{font-size:clamp(24px,5vw,38px);color:#ffe95e;text-shadow:0 0 16px #ff9500}
+  .card p{margin:14px 0;line-height:1.8;color:#d8f3ff;font-size:15px}
+  .keys{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:16px 0}
+  .key{background:rgba(0,240,255,.12);border:1px solid rgba(0,240,255,.5);border-radius:8px;padding:6px 10px;font-size:13px}
+  button{pointer-events:auto;cursor:pointer;border:1px solid #0ff;background:linear-gradient(180deg,rgba(0,240,255,.28),rgba(255,0,200,.22));color:#fff;font-size:18px;font-weight:800;letter-spacing:2px;padding:13px 34px;border-radius:999px;box-shadow:0 0 22px rgba(0,240,255,.5);transition:transform .12s,box-shadow .12s}
+  button:hover{transform:scale(1.05);box-shadow:0 0 34px rgba(255,0,255,.7)}
+  #upgradeOverlay,#pauseOverlay,#endOverlay{display:none}
+  #upgradeCards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}
+  .upCard{cursor:pointer;background:rgba(0,30,60,.75);border:1px solid rgba(0,240,255,.55);border-radius:16px;padding:20px 14px;transition:transform .12s,border-color .12s,box-shadow .12s}
+  .upCard:hover{transform:translateY(-5px);border-color:#ffe95e;box-shadow:0 0 26px rgba(255,233,94,.55)}
+  .upIcon{font-size:40px}
+  .upName{font-size:19px;font-weight:900;color:#7df9ff;margin:10px 0 6px}
+  .upDesc{font-size:13px;line-height:1.6;color:#d8f3ff}
+  .upLv{font-size:12px;color:#ffe95e;margin-top:8px}
+  #endStats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:20px auto;max-width:420px;font-size:15px}
+  #endStats div{background:rgba(0,240,255,.08);border-radius:10px;padding:10px}
+  #endStats b{display:block;font-size:24px;color:#ffe95e}
+  .dmg{position:fixed;z-index:9;pointer-events:none;font-weight:900;color:#ffe95e;text-shadow:0 0 8px #ff9500;transform:translate(-50%,-50%);animation:dmgUp .7s ease-out forwards}
+  @keyframes dmgUp{to{transform:translate(-50%,-160%);opacity:0}}
+  #touchUI{display:none}
+  #joyBase{position:fixed;left:22px;bottom:96px;width:118px;height:118px;border-radius:50%;border:2px solid rgba(0,240,255,.55);background:rgba(0,240,255,.08);z-index:15;touch-action:none}
+  #joyKnob{position:absolute;left:50%;top:50%;width:50px;height:50px;border-radius:50%;background:rgba(0,240,255,.45);transform:translate(-50%,-50%);box-shadow:0 0 18px #0ff}
+  .touchBtn{position:fixed;right:22px;width:68px;height:68px;border-radius:50%;z-index:15;font-size:14px;padding:0;touch-action:none}
+  #btnDash{bottom:180px}
+  #btnSkill{bottom:96px;right:102px}
+  body.touch #touchUI{display:block}
+  body.touch #hint{display:none}
+  body.touch #bars{bottom:230px}
+  @media(max-width:640px){#minimapWrap{display:none}#title{font-size:16px}#stats{font-size:12px}#upgradeCards{grid-template-columns:1fr}.card{padding:22px 16px}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="game"></div>
+
+<div class="hud" id="topbar">
+  <div class="panel"><div id="title">NEON VOID 3D</div><div id="subtitle">霓虹虚空 · 三区域远征</div></div>
+  <div class="panel" id="stats">
+    <div id="zoneName">第一夜 · 霓虹港湾</div>
+    <div>波次 <b id="waveTxt">1</b> · 敌人 <b id="enemyTxt">0</b></div>
+    <div>分数 <b id="scoreTxt">0</b> · 击杀 <b id="killTxt">0</b></div>
+  </div>
+</div>
+
+<div class="hud panel" id="bossWrap"><div id="bossName">⚠ 虚空母舰 ⚠</div><div class="bar" id="bossBar"><div class="fill" id="bossFill"></div></div></div>
+<div class="hud panel" id="minimapWrap"><canvas id="minimap" width="132" height="132"></canvas></div>
+<div class="hud" id="banner"></div>
+
+<div class="hud panel" id="bars">
+  <div class="barRow"><span>船体</span><div class="bar"><div class="fill" id="hpFill"></div></div><b id="hpTxt">100</b></div>
+  <div class="barRow"><span>能量</span><div class="bar"><div class="fill" id="enFill"></div></div><b id="enTxt">50</b></div>
+  <div class="barRow"><span>等级 <i id="lvTxt">1</i></span><div class="bar"><div class="fill" id="xpFill"></div></div></div>
+</div>
+
+<div class="hud panel" id="comboBox">
+  <div id="combo">0 连击</div><div id="frenzy"></div>
+  <div id="cool">冲刺 就绪 · 新星 就绪</div>
+</div>
+<div class="hud" id="hint">WASD 移动 · 鼠标瞄准自动开火 · 空格冲刺 · Shift/右键 新星爆发 · P 暂停 · M 静音</div>
+
+<div id="touchUI">
+  <div id="joyBase"><div id="joyKnob"></div></div>
+  <button class="touchBtn" id="btnDash">冲刺</button>
+  <button class="touchBtn" id="btnSkill">新星</button>
+</div>
+
+<div class="overlay" id="startOverlay"><div class="card">
+  <h1>NEON VOID 3D</h1>
+  <p>驾驶霓虹战机穿越三片虚空区域：霓虹港湾、紫电荒原、虚空核心。<br>击退一波波敌人，拾取补给，升级武装，最终击沉虚空母舰！</p>
+  <div class="keys">
+    <span class="key">WASD / 方向键 移动</span><span class="key">鼠标瞄准 · 自动开火</span>
+    <span class="key">空格 冲刺</span><span class="key">Shift / 右键 新星爆发</span>
+    <span class="key">P 暂停</span><span class="key">M 静音</span><span class="key">手机：摇杆+按钮</span>
+  </div>
+  <button id="startBtn">▶ 开始远征</button>
+</div></div>
+
+<div class="overlay" id="upgradeOverlay"><div class="card">
+  <h2>⬆ 选择升级</h2><p id="upgradeSub">波次清除！选择一项强化继续战斗</p>
+  <div id="upgradeCards"></div>
+</div></div>
+
+<div class="overlay" id="pauseOverlay"><div class="card">
+  <h2>⏸ 已暂停</h2><p>虚空暂时静止。</p>
+  <button id="resumeBtn">继续战斗</button>&nbsp;<button id="restartBtn1">重新开始</button>
+</div></div>
+
+<div class="overlay" id="endOverlay"><div class="card">
+  <h2 id="endTitle">远征结束</h2><p id="endDesc"></p>
+  <div id="endStats"></div>
+  <button id="restartBtn2">↻ 再来一局</button>&nbsp;<button id="endlessBtn" style="display:none">继续无尽模式</button>
+</div></div>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ============ 基础 ============
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rand=(a,b)=>a+Math.random()*(b-a);
+const dist2D=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const ARENA=88;
+const ZONES=[
+ {name:'第一夜 · 霓虹港湾',sky:0x05010f,fog:0x0a0630,grid:0x00e5ff,grid2:0xff00c8,accent:0x00f0ff,amb:0x3344aa},
+ {name:'第二夜 · 紫电荒原',sky:0x12002a,fog:0x22004d,grid:0xb400ff,grid2:0xff6a00,accent:0xd500ff,amb:0x552288},
+ {name:'第三夜 · 虚空核心',sky:0x1a0005,fog:0x33000d,grid:0xff004c,grid2:0xffb300,accent:0xff3860,amb:0x882233},
+];
+let scene,camera,renderer,clock,gridHelper,ringMat,crystals=[];
+let state='menu'; // menu playing upgrade paused over victory
+let shake=0,muted=false,timeAlive=0;
+
+const G={score:0,kills:0,zone:0,wave:0,combo:0,comboTimer:0,frenzy:0,level:1,xp:0,xpNeed:6,
+  spawnQueue:[],spawnTimer:0,waveActive:false,boss:null,endless:false,shots:0,hits:0};
+const P={pos:new THREE.Vector3(0,1.6,0),vel:new THREE.Vector3(),hp:100,maxHp:100,energy:50,maxEnergy:100,
+  speed:26,fireRate:.16,fireTimer:0,damage:12,bullets:1,pierce:0,crit:.08,armor:0,regen:0,magnet:10,
+  dashCd:0,dashTime:0,skillCd:0,invuln:0,aim:new THREE.Vector3(0,1.6,-20),faceAngle:0,upgrades:{}};
+let enemies=[],pBullets=[],eBullets=[],pickups=[],particles=[],rings=[];
+const keys={};let mouseX=innerWidth/2,mouseY=innerHeight/3,mouseDown=false;
+const joy={active:false,x:0,y:0,id:null};
+if('ontouchstart' in window)document.body.classList.add('touch');
+
+// ============ 音效（WebAudio合成） ============
+let AC=null;
+function audio(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC;}
+function tone(f,d=.12,type='square',v=.05,slide=0){if(muted)return;try{const ac=audio(),o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.value=f;if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),ac.currentTime+d);
+  g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);
+  o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d);}catch(e){}}
+const sfx={
+ shoot:()=>tone(rand(880,980),.07,'square',.018,-500),
+ hit:()=>tone(220,.05,'sawtooth',.025,-120),
+ boom:()=>{tone(90,.35,'sawtooth',.09,-60);tone(55,.45,'triangle',.1,-30);},
+ hurt:()=>tone(160,.2,'sawtooth',.08,-90),
+ power:()=>{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.14,'triangle',.06),i*70));},
+ dash:()=>tone(300,.18,'sine',.06,700),
+ nova:()=>{tone(120,.5,'sawtooth',.1,900);tone(60,.6,'triangle',.12,300);},
+ pick:()=>tone(990,.1,'sine',.05,440),
+ warn:()=>{[392,392,587].forEach((f,i)=>setTimeout(()=>tone(f,.18,'square',.06),i*180));},
+};
+
+// ============ 场景 ============
+function initScene(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(ZONES[0].sky);
+ scene.fog=new THREE.Fog(ZONES[0].fog,70,220);
+ camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,500);
+ camera.position.set(0,42,46);
+ renderer=new THREE.WebGLRenderer({antialias:true});
+ renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+ renderer.domElement.className='webgl';$('game').appendChild(renderer.domElement);
+ clock=new THREE.Clock();
+ scene.add(new THREE.AmbientLight(0x8899ff,.75));
+ const sun=new THREE.DirectionalLight(0xffffff,1.5);sun.position.set(40,80,20);scene.add(sun);
+ const pl=new THREE.PointLight(0x00f0ff,900,90,1.8);pl.name='playerLight';scene.add(pl);
+ // 星空
+ const starGeo=new THREE.BufferGeometry(),sp=[];
+ for(let i=0;i<1400;i++){const r=rand(180,340),t=rand(0,Math.PI*2),y=rand(8,190);
+   sp.push(Math.cos(t)*r,y,Math.sin(t)*r);}
+ starGeo.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));
+ scene.add(new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xaaddff,size:1.5,sizeAttenuation:false})));
+ // 地面+网格
+ const ground=new THREE.Mesh(new THREE.CircleGeometry(ARENA+14,64),
+   new THREE.MeshStandardMaterial({color:0x07031f,roughness:.85,metalness:.35}));
+ ground.rotation.x=-Math.PI/2;scene.add(ground);
+ gridHelper=new THREE.GridHelper(ARENA*2,44,ZONES[0].grid,ZONES[0].grid2);
+ gridHelper.position.y=.03;gridHelper.material.transparent=true;gridHelper.material.opacity=.34;scene.add(gridHelper);
+ // 边界光环
+ ringMat=new THREE.MeshBasicMaterial({color:ZONES[0].accent,transparent:true,opacity:.85});
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(ARENA,.28,10,110),ringMat);
+ ring.rotation.x=Math.PI/2;ring.position.y=1.2;scene.add(ring);
+ const wall=new THREE.Mesh(new THREE.CylinderGeometry(ARENA,ARENA,9,72,1,true),
+   new THREE.MeshBasicMaterial({color:ZONES[0].accent,transparent:true,opacity:.06,side:THREE.DoubleSide}));
+ wall.position.y=4.5;wall.name='wall';scene.add(wall);
+ buildCrystals(ZONES[0].accent);
+ buildPlayer();
+ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+   renderer.setSize(innerWidth,innerHeight);});
+}
+function buildCrystals(color){
+ crystals.forEach(c=>scene.remove(c));crystals=[];
+ for(let i=0;i<26;i++){const a=rand(0,Math.PI*2),r=rand(24,ARENA-6);
+   const h=rand(3,13),m=new THREE.Mesh(new THREE.ConeGeometry(rand(.8,2),h,5),
+     new THREE.MeshStandardMaterial({color:0x12082e,emissive:color,emissiveIntensity:.32,roughness:.3,metalness:.6,transparent:true,opacity:.92}));
+   m.position.set(Math.cos(a)*r,h/2,Math.sin(a)*r);m.rotation.z=rand(-.14,.14);m.userData.spin=rand(.2,.8);
+   scene.add(m);crystals.push(m);}
+}
+function applyZoneTheme(){
+ const z=ZONES[G.zone];scene.background.set(z.sky);scene.fog.color.set(z.fog);
+ gridHelper.material.color?.set?.(z.grid);ringMat.color.set(z.accent);
+ const wall=scene.getObjectByName('wall');if(wall)wall.material.color.set(z.accent);
+ buildCrystals(z.accent);$('zoneName').textContent=z.name+(G.endless?' · 无尽':'');
+}
+
+// ============ 玩家飞船 ============
+let ship,engineGlow,shieldMesh;
+function mat(c,e=.55){return new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:e,roughness:.32,metalness:.65});}
+function buildPlayer(){
+ ship=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.ConeGeometry(1.05,4.4,8),mat(0x00c8ff,.5));
+ body.rotation.x=-Math.PI/2;body.position.z=-.4;ship.add(body);
+ const cockpit=new THREE.Mesh(new THREE.SphereGeometry(.78,18,14),mat(0xbffcff,.95));
+ cockpit.scale.set(1,.72,1.5);cockpit.position.set(0,.42,.55);ship.add(cockpit);
+ [-1,1].forEach(s=>{
+   const wing=new THREE.Mesh(new THREE.BoxGeometry(3.1,.16,1.5),mat(0xff00c8,.65));
+   wing.position.set(s*1.85,-.08,1.05);wing.rotation.y=s*-.42;wing.rotation.z=s*.16;ship.add(wing);
+   const tip=new THREE.Mesh(new THREE.SphereGeometry(.3,12,10),mat(0xffe95e,1.4));
+   tip.position.set(s*3.25,.18,1.65);ship.add(tip);
+   const gun=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,1.7,8),mat(0xffffff,.8));
+   gun.rotation.x=Math.PI/2;gun.position.set(s*1.25,-.25,-1.2);ship.add(gun);
+ });
+ const fin=new THREE.Mesh(new THREE.BoxGeometry(.14,1.5,1.3),mat(0x7c4dff,.7));
+ fin.position.set(0,.75,1.35);fin.rotation.x=.35;ship.add(fin);
+ engineGlow=new THREE.Mesh(new THREE.SphereGeometry(.72,16,12),
+   new THREE.MeshBasicMaterial({color:0x66f6ff,transparent:true,opacity:.9}));
+ engineGlow.scale.set(1,.8,1.7);engineGlow.position.set(0,0,2.25);ship.add(engineGlow);
+ shieldMesh=new THREE.Mesh(new THREE.SphereGeometry(3.4,24,16),
+   new THREE.MeshBasicMaterial({color:0x00f0ff,transparent:true,opacity:0,wireframe:true}));
+ ship.add(shieldMesh);
+ ship.position.copy(P.pos);scene.add(ship);
+}
+
+// ============ 敌人模型 ============
+const ENEMY_TYPES={
+ chaser:{hp:34,speed:11,dmg:10,r:1.7,score:100,xp:1,color:0xff2e63,name:'追猎者'},
+ weaver:{hp:28,speed:13,dmg:9,r:1.5,score:130,xp:1,color:0xff9500,name:'织网者'},
+ shooter:{hp:44,speed:8.5,dmg:8,r:1.9,score:180,xp:2,color:0xb400ff,name:'炮台兽'},
+ tank:{hp:170,speed:5.2,dmg:20,r:3.1,score:350,xp:4,color:0xff004c,name:'重装坦克'},
+ dasher:{hp:40,speed:10,dmg:14,r:1.6,score:220,xp:2,color:0x00ffa3,name:'突袭者'},
+ boss:{hp:2600,speed:4.6,dmg:26,r:7.5,score:5000,xp:30,color:0xff0033,name:'虚空母舰'},
+};
+function buildEnemyMesh(type,elite){
+ const t=ENEMY_TYPES[type],g=new THREE.Group(),c=elite?0xffd700:t.color;
+ if(type==='chaser'){const m=new THREE.Mesh(new THREE.OctahedronGeometry(1.7),mat(c,.85));m.scale.z=1.5;g.add(m);}
+ else if(type==='weaver'){const m=new THREE.Mesh(new THREE.TorusGeometry(1.25,.42,10,22),mat(c,.85));g.add(m);
+   g.add(new THREE.Mesh(new THREE.SphereGeometry(.72,14,12),mat(0xffffff,1.1)));}
+ else if(type==='shooter'){g.add(new THREE.Mesh(new THREE.CylinderGeometry(1.5,2,1.7,7),mat(c,.7)));
+   const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,2.6,8),mat(0xffffff,.9));
+   barrel.rotation.x=Math.PI/2;barrel.position.set(0,.5,-1.6);g.add(barrel);
+   const eye=new THREE.Mesh(new THREE.SphereGeometry(.62,14,12),mat(0xff3860,1.5));eye.position.y=1.25;g.add(eye);}
+ else if(type==='tank'){const m=new THREE.Mesh(new THREE.BoxGeometry(4.6,2.8,5.4),mat(c,.55));g.add(m);
+   [-1,1].forEach(s=>{const pod=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.5,4.6),mat(0x330011,.4));
+     pod.position.set(s*2.9,-.4,0);g.add(pod);});
+   const core=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),mat(0xffb300,1.5));core.position.set(0,1.7,0);g.add(core);}
+ else if(type==='dasher'){const m=new THREE.Mesh(new THREE.ConeGeometry(1.25,4.2,6),mat(c,.9));
+   m.rotation.x=-Math.PI/2;g.add(m);
+   [-1,1].forEach(s=>{const w=new THREE.Mesh(new THREE.BoxGeometry(2.2,.13,1),mat(0xffffff,.7));
+     w.position.set(s*1.35,0,1.25);w.rotation.y=s*-.55;g.add(w);});}
+ else{ // boss
+   const hull=new THREE.Mesh(new THREE.CylinderGeometry(6.5,8.5,4.2,9),mat(0x2a0014,.5));g.add(hull);
+   const dome=new THREE.Mesh(new THREE.SphereGeometry(4.4,24,16),mat(c,.75));
+   dome.scale.y=.62;dome.position.y=2.5;g.add(dome);
+   const eye=new THREE.Mesh(new THREE.SphereGeometry(1.7,20,16),mat(0xffb300,1.8));eye.position.set(0,3.6,-2.6);g.add(eye);
+   for(let i=0;i<8;i++){const a=i/8*Math.PI*2;
+     const spike=new THREE.Mesh(new THREE.ConeGeometry(.8,4.6,6),mat(c,.9));
+     spike.position.set(Math.cos(a)*8,0,Math.sin(a)*8);spike.rotation.z=Math.PI/2;spike.rotation.y=-a;g.add(spike);
+     const orb=new THREE.Mesh(new THREE.SphereGeometry(.62,12,10),mat(0xffffff,1.4));
+     orb.position.set(Math.cos(a)*6.4,2.4,Math.sin(a)*6.4);g.add(orb);}
+ }
+ if(elite){const halo=new THREE.Mesh(new THREE.TorusGeometry(t.r+.9,.16,8,36),
+   new THREE.MeshBasicMaterial({color:0xffd700}));halo.rotation.x=Math.PI/2;halo.position.y=t.r+.7;g.add(halo);}
+ return g;
+}
+
+// ============ 波次与生成 ============
+function waveComp(zone,wave){
+ const z=zone+(G.endless?2:0),list=[];
+ const add=(t,n)=>{for(let i=0;i<n;i++)list.push(t);};
+ if(wave===1){add('chaser',6+z*2);add('weaver',2+z);}
+ else if(wave===2){add('chaser',6+z*2);add('weaver',4+z);add('shooter',2+z);add('dasher',z);}
+ else{add('chaser',8+z*2);add('weaver',5+z);add('shooter',3+z);add('dasher',2+z);add('tank',1+z);}
+ return list.sort(()=>Math.random()-.5);
+}
+function startWave(){
+ G.wave++;G.spawnQueue=waveComp(G.zone,G.wave);G.spawnTimer=0;G.waveActive=true;
+ const isBossWave=(G.zone===2&&G.wave===3&&!G.endless);
+ banner(isBossWave?'⚠ 虚空母舰接近 ⚠':ZONES[G.zone].name+' · 第 '+G.wave+' 波');
+ if(isBossWave){sfx.warn();setTimeout(()=>spawnEnemy('boss',false),1400);}
+ updateHUD();
+}
+function spawnEnemy(type,elite=false){
+ const t=ENEMY_TYPES[type],scale=1+G.zone*.28+(G.endless?.5:0);
+ const a=rand(0,Math.PI*2),r=type==='boss'?62:rand(52,76);
+ const pos=new THREE.Vector3(clamp(P.pos.x+Math.cos(a)*r,-ARENA+4,ARENA-4),
+   type==='boss'?6:rand(1.6,3.4),clamp(P.pos.z+Math.sin(a)*r,-ARENA+4,ARENA-4));
+ const mesh=buildEnemyMesh(type,elite);mesh.position.copy(pos);
+ if(elite)mesh.scale.setScalar(1.45);
+ scene.add(mesh);
+ const hp=t.hp*scale*(elite?4.2:1);
+ const e={type,elite,mesh,pos,vel:new THREE.Vector3(),hp,maxHp:hp,r:t.r*(elite?1.45:1),
+   dmg:t.dmg*(elite?1.5:1),speed:t.speed*rand(.9,1.12),score:t.score*(elite?5:1),xp:t.xp*(elite?5:1),
+   t:rand(0,10),shootTimer:rand(1.2,2.6),dashTimer:rand(1.6,3),dashState:0,flash:0,phase:1,spawnT:0};
+ enemies.push(e);burst(pos,elite?0xffd700:t.color,elite?36:14,9);
+ if(type==='boss'){G.boss=e;$('bossWrap').style.display='block';}
+ return e;
+}
+function maybeElite(){
+ // 每区第3波刷一只精英
+ if(G.wave===3&&!enemies.some(e=>e.elite)&&Math.random()<.9)
+   spawnEnemy(['tank','dasher','shooter'][G.zone%3],true);
+}
+
+// ============ 粒子/冲击环/飘字 ============
+const particleGeo=new THREE.SphereGeometry(.17,6,5);
+function burst(pos,color,n=16,speed=11,size=1){
+ for(let i=0;i<n;i++){
+  const m=new THREE.Mesh(particleGeo,new THREE.MeshBasicMaterial({color,transparent:true}));
+  m.position.copy(pos);m.scale.setScalar(size*rand(.7,1.7));scene.add(m);
+  const v=new THREE.Vector3(rand(-1,1),rand(-.25,1),rand(-1,1)).normalize().multiplyScalar(rand(speed*.35,speed));
+  particles.push({mesh:m,vel:v,life:rand(.35,.85),max:.85});
+ }
+ if(particles.length>650){const old=particles.splice(0,particles.length-650);
+   old.forEach(p=>scene.remove(p.mesh));}
+}
+function shockRing(pos,color,maxR=16){
+ const m=new THREE.Mesh(new THREE.TorusGeometry(1,.22,8,48),
+   new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95}));
+ m.rotation.x=Math.PI/2;m.position.set(pos.x,1.1,pos.z);scene.add(m);
+ rings.push({mesh:m,r:1,maxR});
+}
+function dmgText(worldPos,txt,color='#ffe95e',big=false){
+ const v=worldPos.clone().project(camera);if(v.z>1)return;
+ const d=document.createElement('div');d.className='dmg';d.textContent=txt;
+ d.style.left=((v.x*.5+.5)*innerWidth)+'px';d.style.top=((-v.y*.5+.5)*innerHeight)+'px';
+ d.style.color=color;d.style.fontSize=big?'26px':'16px';document.body.appendChild(d);
+ setTimeout(()=>d.remove(),720);
+}
+let bannerTimer=null;
+function banner(txt){const b=$('banner');b.textContent=txt;b.style.opacity=1;
+ clearTimeout(bannerTimer);bannerTimer=setTimeout(()=>b.style.opacity=0,1900);}
+
+// ============ 拾取物 ============
+const PICKUPS={
+ heal:{color:0x00ffa3,label:'+船体',apply:()=>{P.hp=clamp(P.hp+26,0,P.maxHp);}},
+ energy:{color:0x00c2ff,label:'+能量',apply:()=>{P.energy=clamp(P.energy+42,0,P.maxEnergy);}},
+ bomb:{color:0xff9500,label:'全屏震荡!',apply:()=>{enemies.slice().forEach(e=>damageEnemy(e,55,false));shake=Math.max(shake,.7);shockRing(P.pos,0xff9500,ARENA);sfx.nova();}},
+ star:{color:0xffe95e,label:'+500分',apply:()=>{G.score+=500;}},
+};
+function dropPickup(pos){
+ const roll=Math.random();let kind=null;
+ if(roll<.10)kind='heal';else if(roll<.20)kind='energy';else if(roll<.235)kind='bomb';else if(roll<.30)kind='star';
+ if(!kind)return;
+ const m=new THREE.Mesh(new THREE.OctahedronGeometry(.85),
+   new THREE.MeshStandardMaterial({color:PICKUPS[kind].color,emissive:PICKUPS[kind].color,emissiveIntensity:1.5,roughness:.2}));
+ m.position.set(pos.x,1.7,pos.z);scene.add(m);
+ pickups.push({kind,mesh:m,pos:m.position,t:0});
+}
+
+// ============ 升级 ============
+const UPGRADES=[
+ {id:'dmg',icon:'🔥',name:'火力强化',desc:'子弹伤害 +35%',apply:()=>P.damage*=1.35},
+ {id:'rate',icon:'⚡',name:'急速射击',desc:'射速 +22%',apply:()=>P.fireRate*=.82},
+ {id:'multi',icon:'✨',name:'分裂炮口',desc:'子弹数量 +1（散射）',apply:()=>P.bullets=Math.min(7,P.bullets+1)},
+ {id:'pierce',icon:'🗡',name:'穿透弹芯',desc:'子弹穿透 +1 个敌人',apply:()=>P.pierce++},
+ {id:'hp',icon:'🛡',name:'装甲扩容',desc:'船体上限 +30 并修复 30',apply:()=>{P.maxHp+=30;P.hp=clamp(P.hp+30,0,P.maxHp);}},
+ {id:'speed',icon:'🚀',name:'离子引擎',desc:'移动速度 +14%，冲刺冷却 -20%',apply:()=>P.speed*=1.14},
+ {id:'crit',icon:'🎯',name:'暴击瞄准',desc:'暴击率 +12%（暴击 2.2 倍）',apply:()=>P.crit+=.12},
+ {id:'regen',icon:'💚',name:'纳米修复',desc:'每秒修复 +1.2 船体',apply:()=>P.regen+=1.2},
+ {id:'magnet',icon:'🧲',name:'磁力核心',desc:'拾取吸附范围大幅增加，能量上限 +25',apply:()=>{P.magnet+=9;P.maxEnergy+=25;}},
+ {id:'nova',icon:'💥',name:'新星增幅',desc:'新星爆发伤害 +60%、范围 +25%',apply:()=>{P.novaDmg=(P.novaDmg||90)*1.6;P.novaR=(P.novaR||24)*1.25;}},
+];
+function showUpgrades(sub){
+ state='upgrade';$('upgradeSub').textContent=sub||'选择一项强化继续战斗';
+ const pool=[...UPGRADES].sort(()=>Math.random()-.5).slice(0,3);
+ $('upgradeCards').innerHTML='';
+ pool.forEach(u=>{
+  const lv=P.upgrades[u.id]||0,card=document.createElement('div');card.className='upCard';
+  card.innerHTML=`<div class="upIcon">${u.icon}</div><div class="upName">${u.name}</div>
+    <div class="upDesc">${u.desc}</div><div class="upLv">当前 Lv.${lv} → Lv.${lv+1}</div>`;
+  card.onclick=()=>{u.apply();P.upgrades[u.id]=lv+1;sfx.power();
+    $('upgradeOverlay').style.display='none';state='playing';nextStage();};
+  $('upgradeCards').appendChild(card);
+ });
+ $('upgradeOverlay').style.display='flex';
+}
+function nextStage(){
+ if(G.wave>=3){
+   if(G.zone<2){G.zone++;G.wave=0;applyZoneTheme();banner(ZONES[G.zone].name);sfx.power();}
+   else if(!G.endless){victory();return;}
+   else{G.wave=0;G.zone=Math.floor(Math.random()*3);applyZoneTheme();}
+ }
+ startWave();
+}
+function gainXp(n){
+ G.xp+=n;
+ while(G.xp>=G.xpNeed){G.xp-=G.xpNeed;G.level++;G.xpNeed=Math.round(G.xpNeed*1.45+3);
+   P.hp=clamp(P.hp+12,0,P.maxHp);banner('⬆ 升到 '+G.level+' 级！');sfx.power();
+   burst(P.pos,0x00ffa3,34,13);}
+}
+
+// ============ 战斗 ============
+const bulletGeo=new THREE.SphereGeometry(.34,10,8);
+function fireBullets(){
+ // 自动锁定：优先瞄准方向扇形内最近的敌人，其次近身敌人
+ const aimDir0=P.aim.clone().sub(P.pos).setY(0).normalize();
+ let target=null,bestScore=1e9;
+ for(const e of enemies){
+   const d=dist2D(e.pos,P.pos);if(d>98)continue;
+   const dir=e.pos.clone().sub(P.pos).setY(0).normalize();
+   const ang=Math.acos(clamp(dir.dot(aimDir0),-1,1));
+   const score=ang*46+d*.55;
+   if((ang<1.05||d<40)&&score<bestScore){bestScore=score;target=e;}
+ }
+ let baseDir;
+ if(target)baseDir=target.pos.clone().sub(P.pos).setY(0).normalize();
+ else baseDir=P.aim.clone().sub(P.pos).setY(0);
+ if(baseDir.lengthSq()<.01)baseDir.set(Math.sin(P.faceAngle),0,-Math.cos(P.faceAngle));
+ baseDir.normalize();
+ const n=P.bullets;
+ for(let i=0;i<n;i++){
+  const spread=(i-(n-1)/2)*.11;
+  const dir=baseDir.clone().applyAxisAngle(new THREE.Vector3(0,1,0),spread);
+  const m=new THREE.Mesh(bulletGeo,new THREE.MeshBasicMaterial({color:G.frenzy>0?0xff9500:0x66f6ff}));
+  m.scale.set(1,1,2.6);m.position.copy(P.pos).add(dir.clone().multiplyScalar(2.4));
+  m.lookAt(m.position.clone().add(dir));scene.add(m);
+  pBullets.push({mesh:m,pos:m.position,vel:dir.multiplyScalar(78),life:1.35,pierce:P.pierce,hitSet:new Set()});
+  G.shots++;
+ }
+ sfx.shoot();
+}
+function nearestEnemy(maxD=1e9){
+ let best=null,bd=maxD;
+ for(const e of enemies){const d=dist2D(e.pos,P.pos);if(d<bd){bd=d;best=e;}}
+ return best;
+}
+function damageEnemy(e,dmg,crit){
+ e.hp-=dmg;e.flash=.12;G.hits++;
+ dmgText(e.pos.clone().add(new THREE.Vector3(0,e.r+1,0)),
+   Math.round(dmg)+(crit?' 暴击!':''),crit?'#ff3860':'#ffe95e',crit);
+ burst(e.pos,ENEMY_TYPES[e.type].color,crit?10:4,8,.8);sfx.hit();
+ if(e.hp<=0)killEnemy(e);
+}
+function killEnemy(e){
+ const i=enemies.indexOf(e);if(i<0)return;enemies.splice(i,1);scene.remove(e.mesh);
+ G.kills++;G.score+=e.score;gainXp(e.xp);
+ G.combo++;G.comboTimer=3.2;
+ if(G.combo>0&&G.combo%10===0){G.frenzy=5;banner('🔥 狂热爆发！射速翻倍 5 秒');sfx.power();
+   shockRing(P.pos,0xff9500,20);}
+ P.energy=clamp(P.energy+(e.elite?30:5),0,P.maxEnergy);
+ burst(e.pos,ENEMY_TYPES[e.type].color,e.type==='boss'?160:e.elite?70:30,e.type==='boss'?24:15,1.3);
+ shockRing(e.pos,ENEMY_TYPES[e.type].color,e.type==='boss'?44:e.elite?22:11);
+ shake=Math.max(shake,e.type==='boss'?1.4:e.elite?.65:.28);sfx.boom();
+ dropPickup(e.pos);
+ if(e.type==='boss'){G.boss=null;$('bossWrap').style.display='none';}
+ updateHUD();
+}
+function hurtPlayer(dmg){
+ if(P.invuln>0||P.dashTime>0||state!=='playing')return;
+ dmg=Math.max(1,dmg-P.armor);P.hp-=dmg;P.invuln=.85;G.combo=0;G.frenzy=0;
+ shake=Math.max(shake,.75);burst(P.pos,0xff2e63,22,13);sfx.hurt();
+ dmgText(P.pos.clone().add(new THREE.Vector3(0,3,0)),'-'+Math.round(dmg),'#ff3860',true);
+ if(P.hp<=0){P.hp=0;gameOver();}
+ updateHUD();
+}
+function doDash(){
+ if(P.dashCd>0||state!=='playing')return;
+ P.dashTime=.22;P.dashCd=2.1;P.invuln=Math.max(P.invuln,.3);sfx.dash();
+ burst(P.pos,0x00f0ff,18,9);
+}
+function doNova(){
+ if(P.skillCd>0||P.energy<35||state!=='playing')return;
+ P.energy-=35;P.skillCd=4.5;shake=Math.max(shake,.9);sfx.nova();
+ const R=P.novaR||24,D=P.novaDmg||90;
+ shockRing(P.pos,0xb400ff,R);burst(P.pos,0xd500ff,70,22,1.4);
+ enemies.slice().forEach(e=>{if(dist2D(e.pos,P.pos)<R+e.r)damageEnemy(e,D,false);});
+ eBullets.slice().forEach(b=>{if(dist2D(b.pos,P.pos)<R)removeEBullet(b);});
+ updateHUD();
+}
+function removeEBullet(b){const i=eBullets.indexOf(b);if(i>=0)eBullets.splice(i,1);scene.remove(b.mesh);}
+function enemyShoot(e,speed=30,dmg=null,spread=0){
+ const dir=P.pos.clone().sub(e.pos).setY(0).normalize()
+   .applyAxisAngle(new THREE.Vector3(0,1,0),spread);
+ const m=new THREE.Mesh(bulletGeo,new THREE.MeshBasicMaterial({color:0xff3860}));
+ m.scale.setScalar(1.35);m.position.copy(e.pos).add(dir.clone().multiplyScalar(e.r+1));
+ scene.add(m);
+ eBullets.push({mesh:m,pos:m.position,vel:dir.multiplyScalar(speed),life:4,dmg:dmg||e.dmg});
+}
+
+// ============ 更新 ============
+function updatePlayer(dt){
+ let mx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+ let mz=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
+ if(joy.active){mx+=joy.x;mz+=joy.y;}
+ const len=Math.hypot(mx,mz);if(len>1){mx/=len;mz/=len;}
+ const dashMul=P.dashTime>0?3.1:1;
+ P.vel.x=mx*P.speed*dashMul;P.vel.z=mz*P.speed*dashMul;
+ P.pos.x+=P.vel.x*dt;P.pos.z+=P.vel.z*dt;
+ const d=Math.hypot(P.pos.x,P.pos.z);
+ if(d>ARENA-3){P.pos.x*=(ARENA-3)/d;P.pos.z*=(ARENA-3)/d;}
+ P.pos.y=1.6+Math.sin(timeAlive*2.4)*.22;
+ // 瞄准：鼠标射线落到地面平面；触控自动锁定最近敌人
+ if(document.body.classList.contains('touch')){
+   const t=nearestEnemy(90);if(t)P.aim.copy(t.pos);
+   else if(len>.1)P.aim.set(P.pos.x+mx*24,1.6,P.pos.z+mz*24);
+ }else{
+   const ray=new THREE.Raycaster();
+   ray.setFromCamera(new THREE.Vector2(mouseX/innerWidth*2-1,-(mouseY/innerHeight)*2+1),camera);
+   const plane=new THREE.Plane(new THREE.Vector3(0,1,0),-1.6),hit=new THREE.Vector3();
+   if(ray.ray.intersectPlane(plane,hit))P.aim.copy(hit);
+ }
+ const aimDir=P.aim.clone().sub(P.pos);
+ if(aimDir.lengthSq()>.5)P.faceAngle=Math.atan2(aimDir.x,-aimDir.z);
+ ship.position.copy(P.pos);
+ ship.rotation.y=-P.faceAngle; // 机头朝 -Z，faceAngle 以 -Z 为0
+ ship.rotation.z=clamp(-mx*.38,-.5,.5);
+ ship.rotation.x=clamp(mz*.14,-.25,.25);
+ engineGlow.scale.z=(P.dashTime>0?3.2:1.7)+Math.sin(timeAlive*18)*.35;
+ shieldMesh.material.opacity=P.invuln>0?.4:0;shieldMesh.rotation.y+=dt*3;
+ const light=scene.getObjectByName('playerLight');if(light)light.position.copy(P.pos).y+=5;
+ // 开火
+ P.fireTimer-=dt;
+ if(enemies.length&&P.fireTimer<=0){fireBullets();P.fireTimer=P.fireRate*(G.frenzy>0?.5:1);}
+ // 计时器
+ P.dashCd=Math.max(0,P.dashCd-dt);P.dashTime=Math.max(0,P.dashTime-dt);
+ P.skillCd=Math.max(0,P.skillCd-dt);P.invuln=Math.max(0,P.invuln-dt);
+ P.energy=clamp(P.energy+dt*3.2,0,P.maxEnergy);
+ if(P.regen)P.hp=clamp(P.hp+P.regen*dt,0,P.maxHp);
+ if(G.comboTimer>0){G.comboTimer-=dt;if(G.comboTimer<=0)G.combo=0;}
+ G.frenzy=Math.max(0,G.frenzy-dt);
+}
+function updateEnemies(dt){
+ // 生成队列
+ if(G.spawnQueue.length){G.spawnTimer-=dt;
+   if(G.spawnTimer<=0){spawnEnemy(G.spawnQueue.shift());G.spawnTimer=.55;
+     if(G.spawnQueue.length===3)maybeElite();}}
+ for(const e of enemies.slice()){
+  e.t+=dt;e.spawnT+=dt;e.flash=Math.max(0,e.flash-dt);
+  const toP=P.pos.clone().sub(e.pos).setY(0),dist=toP.length(),dir=toP.clone().normalize();
+  let move=new THREE.Vector3();
+  if(e.type==='chaser')move=dir.multiplyScalar(e.speed);
+  else if(e.type==='weaver'){
+    const perp=new THREE.Vector3(-dir.z,0,dir.x);
+    move=dir.multiplyScalar(e.speed).add(perp.multiplyScalar(Math.sin(e.t*3.4)*e.speed*.85));
+  }else if(e.type==='shooter'){
+    if(dist>34)move=dir.multiplyScalar(e.speed);
+    else if(dist<24)move=dir.multiplyScalar(-e.speed*.8);
+    else move=new THREE.Vector3(-dir.z,0,dir.x).multiplyScalar(Math.sin(e.t*1.4)*e.speed*.7);
+    e.shootTimer-=dt;
+    if(e.shootTimer<=0&&dist<52){enemyShoot(e,31);e.shootTimer=rand(1.9,2.7)/(e.elite?1.5:1);}
+  }else if(e.type==='tank')move=dir.multiplyScalar(e.speed);
+  else if(e.type==='dasher'){
+    e.dashTimer-=dt;
+    if(e.dashState===0){move=dir.multiplyScalar(e.speed);
+      if(e.dashTimer<=0&&dist<40&&dist>12){e.dashState=1;e.dashTimer=.55;e.lockDir=dir.clone();}}
+    else if(e.dashState===1){move=new THREE.Vector3();e.mesh.scale.setScalar((e.elite?1.45:1)*1.12);
+      if(e.dashTimer<=0){e.dashState=2;e.dashTimer=.42;sfx.dash();}}
+    else{move=e.lockDir.clone().multiplyScalar(46);
+      if(e.dashTimer<=0){e.dashState=0;e.dashTimer=rand(1.8,3);e.mesh.scale.setScalar(e.elite?1.45:1);}}
+  }else if(e.type==='boss'){
+    const hpPct=e.hp/e.maxHp;
+    e.phase=hpPct>.66?1:hpPct>.33?2:3;
+    move=dir.multiplyScalar(e.speed*(e.phase===3?1.5:1));
+    e.shootTimer-=dt;
+    if(e.shootTimer<=0){
+      if(e.phase===1){[-.18,0,.18].forEach(s=>enemyShoot(e,32,14,s));e.shootTimer=1.7;}
+      else if(e.phase===2){for(let i=0;i<14;i++)enemyShoot(e,26,12,i/14*Math.PI*2);e.shootTimer=2.4;
+        banner('母舰展开弹幕！');}
+      else{[-.3,-.15,0,.15,.3].forEach(s=>enemyShoot(e,38,16,s));
+        if(enemies.length<7){spawnEnemy('chaser');spawnEnemy('weaver');}
+        e.shootTimer=1.35;}
+    }
+  }
+  e.pos.add(move.multiplyScalar(dt));
+  const dc=Math.hypot(e.pos.x,e.pos.z);
+  if(dc>ARENA-2){e.pos.x*=(ARENA-2)/dc;e.pos.z*=(ARENA-2)/dc;}
+  e.pos.y=(e.type==='boss'?6:2.1)+Math.sin(e.t*2.2)*.45;
+  e.mesh.position.copy(e.pos);
+  e.mesh.rotation.y=-Math.atan2(dir.x,-dir.z);
+  if(e.type==='weaver'&&e.mesh.children[0])e.mesh.children[0].rotation.z+=dt*2.2;
+  e.mesh.traverse(o=>{if(o.material&&o.material.emissiveIntensity!==undefined)
+    o.material.emissiveIntensity=e.flash>0?2.6:(o.userData.baseEI??(o.userData.baseEI=o.material.emissiveIntensity));});
+  if(dist<e.r+2.1){hurtPlayer(e.dmg);e.pos.add(dir.multiplyScalar(-7));}
+ }
+ // 波次结束
+ if(state==='playing'&&G.waveActive&&!G.spawnQueue.length&&!enemies.length){
+   G.waveActive=false;G.score+=250*(G.zone+1);
+   if(G.zone===2&&G.wave>=3&&!G.endless)victory();
+   else showUpgrades(ZONES[G.zone].name+' · 第 '+G.wave+' 波清除！选择强化');
+ }
+}
+function updateBullets(dt){
+ for(const b of pBullets.slice()){
+  // 轻微追踪最近敌人（自动锁定辅助）
+  const t=nearestEnemy(46);
+  if(t){const want=t.pos.clone().sub(b.pos).setY(0).normalize().multiplyScalar(78);
+    b.vel.lerp(want,dt*4.2).setLength(78);}
+  b.pos.add(b.vel.clone().multiplyScalar(dt));b.life-=dt;
+  b.mesh.lookAt(b.pos.clone().add(b.vel));
+  let dead=b.life<=0||Math.hypot(b.pos.x,b.pos.z)>ARENA+8;
+  if(!dead)for(const e of enemies.slice()){
+    if(b.hitSet.has(e))continue;
+    if(dist2D(b.pos,e.pos)<e.r+1.1){
+      b.hitSet.add(e);const crit=Math.random()<P.crit;
+      damageEnemy(e,P.damage*(crit?2.2:1)*rand(.9,1.1),crit);
+      if(b.pierce>0)b.pierce--;else dead=true;
+      break;
+    }
+  }
+  if(dead){pBullets.splice(pBullets.indexOf(b),1);scene.remove(b.mesh);}
+ }
+ for(const b of eBullets.slice()){
+  b.pos.add(b.vel.clone().multiplyScalar(dt));b.life-=dt;
+  if(dist2D(b.pos,P.pos)<2.2){hurtPlayer(b.dmg);removeEBullet(b);continue;}
+  if(b.life<=0||Math.hypot(b.pos.x,b.pos.z)>ARENA+8)removeEBullet(b);
+ }
+}
+function updateFx(dt){
+ for(const p of particles.slice()){
+  p.life-=dt;p.pos?.add?.(p.vel.clone().multiplyScalar(dt));
+  p.mesh.position.add(p.vel.clone().multiplyScalar(dt));
+  p.vel.y-=14*dt;p.vel.multiplyScalar(1-dt*1.6);
+  p.mesh.material.opacity=clamp(p.life/p.max,0,1);
+  if(p.life<=0){particles.splice(particles.indexOf(p),1);scene.remove(p.mesh);}
+ }
+ for(const r of rings.slice()){
+  r.r+=dt*46;r.mesh.scale.set(r.r,r.r,1);
+  r.mesh.material.opacity=clamp(1-r.r/r.maxR,0,1)*.95;
+  if(r.r>=r.maxR){rings.splice(rings.indexOf(r),1);scene.remove(r.mesh);}
+ }
+ for(const pk of pickups.slice()){
+  pk.t+=dt;pk.mesh.rotation.y+=dt*3.4;pk.mesh.position.y=1.7+Math.sin(pk.t*3.5)*.4;
+  const d=dist2D(pk.pos,P.pos);
+  if(d<P.magnet){const dir=P.pos.clone().sub(pk.pos).setY(0).normalize();
+    pk.pos.add(dir.multiplyScalar(dt*(30-d)*1.6));}
+  if(d<3){PICKUPS[pk.kind].apply();dmgText(P.pos.clone().add(new THREE.Vector3(0,3.4,0)),
+      PICKUPS[pk.kind].label,'#7dffcb',true);sfx.pick();burst(P.pos,PICKUPS[pk.kind].color,20,10);
+    pickups.splice(pickups.indexOf(pk),1);scene.remove(pk.mesh);updateHUD();}
+  else if(pk.t>18){pickups.splice(pickups.indexOf(pk),1);scene.remove(pk.mesh);}
+ }
+ crystals.forEach((c,i)=>{c.rotation.y+=dt*c.userData.spin;
+   c.material.emissiveIntensity=.28+Math.sin(timeAlive*2+i)*.14;});
+}
+function updateCamera(dt){
+ const target=new THREE.Vector3(P.pos.x*.72,43,P.pos.z*.72+47);
+ camera.position.lerp(target,1-Math.pow(.0015,dt));
+ if(shake>0){camera.position.x+=rand(-1,1)*shake*1.5;
+   camera.position.y+=rand(-1,1)*shake*1.1;shake=Math.max(0,shake-dt*2.4);}
+ camera.lookAt(P.pos.x*.88,0,P.pos.z*.88-4);
+}
+
+// ============ HUD/小地图 ============
+function updateHUD(){
+ $('waveTxt').textContent=G.wave;$('enemyTxt').textContent=enemies.length+G.spawnQueue.length;
+ $('scoreTxt').textContent=G.score;$('killTxt').textContent=G.kills;
+ $('hpFill').style.width=clamp(P.hp/P.maxHp*100,0,100)+'%';
+ $('hpTxt').textContent=Math.ceil(P.hp)+'/'+P.maxHp;
+ $('enFill').style.width=clamp(P.energy/P.maxEnergy*100,0,100)+'%';
+ $('enTxt').textContent=Math.floor(P.energy);
+ $('xpFill').style.width=clamp(G.xp/G.xpNeed*100,0,100)+'%';$('lvTxt').textContent=G.level;
+ $('combo').textContent=G.combo+' 连击';
+ $('frenzy').textContent=G.frenzy>0?'🔥 狂热 '+G.frenzy.toFixed(1)+'s':'';
+ $('cool').textContent='冲刺 '+(P.dashCd<=0?'就绪':P.dashCd.toFixed(1)+'s')+
+   ' · 新星 '+(P.energy<35?'能量不足':P.skillCd<=0?'就绪':P.skillCd.toFixed(1)+'s');
+ if(G.boss)$('bossFill').style.width=clamp(G.boss.hp/G.boss.maxHp*100,0,100)+'%';
+}
+function drawMinimap(){
+ const c=$('minimap').getContext('2d'),S=132,mid=S/2,sc=mid/ARENA;
+ c.clearRect(0,0,S,S);c.fillStyle='rgba(4,2,24,.85)';c.fillRect(0,0,S,S);
+ c.strokeStyle='rgba(0,240,255,.7)';c.beginPath();c.arc(mid,mid,mid-3,0,7);c.stroke();
+ const dot=(x,z,color,r)=>{c.fillStyle=color;c.beginPath();
+   c.arc(mid+x*sc,mid+z*sc,r,0,7);c.fill();};
+ pickups.forEach(p=>dot(p.pos.x,p.pos.z,'#7dffcb',2.4));
+ enemies.forEach(e=>dot(e.pos.x,e.pos.z,e.type==='boss'?'#ff0033':e.elite?'#ffd700':'#ff3860',e.type==='boss'?6:3));
+ dot(P.pos.x,P.pos.z,'#00f0ff',4.5);
+ c.strokeStyle='#fff';c.beginPath();c.moveTo(mid+P.pos.x*sc,mid+P.pos.z*sc);
+ c.lineTo(mid+(P.pos.x+Math.sin(P.faceAngle)*12)*sc,mid+(P.pos.z-Math.cos(P.faceAngle)*12)*sc);c.stroke();
+}
+
+// ============ 流程 ============
+function clearEntities(){
+ [...enemies,...pBullets,...eBullets,...pickups,...particles,...rings]
+  .forEach(o=>scene.remove(o.mesh));
+ enemies=[];pBullets=[];eBullets=[];pickups=[];particles=[];rings=[];G.boss=null;
+ $('bossWrap').style.display='none';
+}
+function resetGame(){
+ clearEntities();
+ Object.assign(G,{score:0,kills:0,zone:0,wave:0,combo:0,comboTimer:0,frenzy:0,level:1,xp:0,
+   xpNeed:6,spawnQueue:[],waveActive:false,endless:false,shots:0,hits:0});
+ Object.assign(P,{hp:100,maxHp:100,energy:50,maxEnergy:100,speed:26,fireRate:.16,damage:12,
+   bullets:1,pierce:0,crit:.08,armor:0,regen:0,magnet:10,dashCd:0,dashTime:0,skillCd:0,
+   invuln:0,upgrades:{},novaDmg:90,novaR:24});
+ P.pos.set(0,1.6,18);P.aim.set(0,1.6,-20);timeAlive=0;shake=0;
+ applyZoneTheme();updateHUD();
+}
+function startGame(){
+ audio();resetGame();
+ $('startOverlay').style.display='none';$('endOverlay').style.display='none';
+ $('pauseOverlay').style.display='none';$('upgradeOverlay').style.display='none';
+ state='playing';startWave();
+}
+function endStatsHTML(){
+ const acc=G.shots?Math.round(G.hits/G.shots*100):0;
+ return `<div>分数<b>${G.score}</b></div><div>击杀<b>${G.kills}</b></div>
+  <div>到达<b>${ZONES[G.zone].name.split(' ')[0]} 第${G.wave}波</b></div>
+  <div>等级<b>Lv.${G.level}</b></div><div>命中率<b>${acc}%</b></div>
+  <div>存活<b>${Math.floor(timeAlive/60)}分${Math.floor(timeAlive%60)}秒</b></div>`;
+}
+function gameOver(){
+ state='over';burst(P.pos,0x00f0ff,120,24,1.6);shockRing(P.pos,0xff2e63,40);sfx.boom();
+ $('endTitle').textContent='💥 战机坠毁';$('endDesc').textContent='虚空吞没了霓虹，但传奇可以重来。';
+ $('endStats').innerHTML=endStatsHTML();$('endlessBtn').style.display='none';
+ setTimeout(()=>$('endOverlay').style.display='flex',900);
+}
+function victory(){
+ if(state==='victory')return;state='victory';G.score+=3000;sfx.power();
+ banner('🏆 虚空母舰击沉！');
+ $('endTitle').textContent='🏆 远征胜利！';
+ $('endDesc').textContent='三片区域全部肃清，虚空母舰化作霓虹烟火。可以继续无尽模式刷分。';
+ $('endStats').innerHTML=endStatsHTML();$('endlessBtn').style.display='';
+ setTimeout(()=>$('endOverlay').style.display='flex',1100);
+}
+function togglePause(){
+ if(state==='playing'){state='paused';$('pauseOverlay').style.display='flex';}
+ else if(state==='paused'){state='playing';$('pauseOverlay').style.display='none';}
+}
+
+// ============ 输入 ============
+addEventListener('keydown',e=>{
+ keys[e.code]=true;
+ if(e.code==='Space'){e.preventDefault();doDash();}
+ if(e.code==='ShiftLeft'||e.code==='ShiftRight')doNova();
+ if(e.code==='KeyP'||e.code==='Escape')togglePause();
+ if(e.code==='KeyM'){muted=!muted;banner(muted?'🔇 已静音':'🔊 声音开启');}
+ if(e.code==='KeyR'&&(state==='over'||state==='victory'||state==='paused'))startGame();
+ if(e.code==='Enter'&&state==='menu')startGame();
+});
+addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('mousemove',e=>{mouseX=e.clientX;mouseY=e.clientY;});
+addEventListener('mousedown',e=>{mouseDown=true;if(e.button===2)doNova();});
+addEventListener('mouseup',()=>mouseDown=false);
+addEventListener('contextmenu',e=>e.preventDefault());
+$('startBtn').onclick=startGame;
+$('resumeBtn').onclick=togglePause;
+$('restartBtn1').onclick=startGame;$('restartBtn2').onclick=startGame;
+$('endlessBtn').onclick=()=>{$('endOverlay').style.display='none';G.endless=true;
+  G.wave=0;G.zone=0;P.hp=clamp(P.hp+50,0,P.maxHp);applyZoneTheme();state='playing';startWave();};
+// 触控摇杆
+const joyBase=$('joyBase'),joyKnob=$('joyKnob');
+function joyMove(e){
+ const r=joyBase.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+ let dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);
+ const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l;}
+ joy.x=dx;joy.y=dy;joyKnob.style.transform=`translate(calc(-50% + ${dx*36}px),calc(-50% + ${dy*36}px))`;
+}
+joyBase.addEventListener('touchstart',e=>{e.preventDefault();joy.active=true;
+  joy.id=e.changedTouches[0].identifier;joyMove(e.changedTouches[0]);},{passive:false});
+addEventListener('touchmove',e=>{if(!joy.active)return;
+  for(const t of e.changedTouches)if(t.identifier===joy.id)joyMove(t);},{passive:true});
+addEventListener('touchend',e=>{for(const t of e.changedTouches)
+  if(t.identifier===joy.id){joy.active=false;joy.x=joy.y=0;
+    joyKnob.style.transform='translate(-50%,-50%)';}});
+$('btnDash').addEventListener('touchstart',e=>{e.preventDefault();doDash();},{passive:false});
+$('btnSkill').addEventListener('touchstart',e=>{e.preventDefault();doNova();},{passive:false});
+
+// ============ 主循环 ============
+let hudTimer=0;
+function loop(){
+ requestAnimationFrame(loop);
+ const dt=Math.min(clock.getDelta(),.05);
+ if(state==='playing'){
+   timeAlive+=dt;updatePlayer(dt);updateEnemies(dt);updateBullets(dt);updateFx(dt);
+   hudTimer-=dt;if(hudTimer<=0){updateHUD();drawMinimap();hudTimer=.08;}
+ }else if(state==='menu'){
+   timeAlive+=dt;ship.rotation.y+=dt*.5;ship.position.y=1.6+Math.sin(timeAlive*2)*.3;
+   updateFx(dt);
+ }
+ updateCamera(dt);
+ renderer.render(scene,camera);
+}
+initScene();resetGame();state='menu';loop();
+// 无头自测钩子
+window.__game={G,P,keys,ENEMY_TYPES,UPGRADES,ZONES,startGame,spawnEnemy,damageEnemy,doNova,doDash,
+  updatePlayer,updateEnemies,updateBullets,updateFx,nextStage,showUpgrades,nearestEnemy,
+  get state(){return state;},get enemies(){return enemies;}};
+</script>
+</body>
+</html>
