@@ -255,6 +255,7 @@
   var prevState = 'menu';
   var score = 0, hiScore = 0, level = 1, lives = 3;
   var combo = 0, comboTimer = 0;
+  var frenzyTimer = 0; // v2: combo frenzy burst (seconds remaining)
   var shake = 0, flash = 0;
   var elapsed = 0, lastTime = 0, rafId = 0;
 
@@ -292,7 +293,7 @@
   }
 
   function resetGame() {
-    score = 0; level = 1; lives = 3; combo = 0; comboTimer = 0;
+    score = 0; level = 1; lives = 3; combo = 0; comboTimer = 0; frenzyTimer = 0;
     fireRate = PLAYER_BASE_FIRE; projectiles = 1; pierce = false;
     critChance = 0; magnetRadius = 90; shipSpeed = PLAYER_BASE_SPEED;
     shield = 0; weaponLevel = 1;
@@ -571,6 +572,15 @@
       var pts = e.score * (1 + Math.min(combo, 20) * 0.05);
       score += Math.round(pts);
       combo++; comboTimer = 3;
+      if (combo % 10 === 0) { // v2: every 10-combo triggers a 5s frenzy burst
+        frenzyTimer = 5;
+        bannerText = '🔥 狂热爆发！射速翻倍 5 秒';
+        bannerTimer = 1.4;
+        flash = Math.max(flash, 0.25);
+        shake = Math.max(shake, 10);
+        sfx('powerup');
+        addText(player ? player.x : W / 2, (player ? player.y : H / 2) - 44, '🔥 FRENZY ×' + combo, '#ff7b00');
+      }
       explode(e.x, e.y, e.color, e.type === 'tank' ? 34 : 22);
       sfx('boom');
       shake = Math.max(shake, 6);
@@ -601,7 +611,7 @@
       return;
     }
     lives--;
-    combo = 0;
+    combo = 0; frenzyTimer = 0;
     player.inv = 2.0;
     flash = 0.45; shake = 14;
     explode(player.x, player.y, '#7df9ff', 30);
@@ -620,6 +630,7 @@
     if (flash > 0) flash -= dt;
     if (shake > 0) shake = Math.max(0, shake - dt * 30);
     if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) combo = 0; }
+    if (frenzyTimer > 0) frenzyTimer = Math.max(0, frenzyTimer - dt);
 
     updateStars(dt);
     updateParticles(dt);
@@ -736,7 +747,7 @@
     player.cool -= dt;
     if (player.cool <= 0) {
       firePlayer();
-      player.cool = fireRate;
+      player.cool = fireRate * (frenzyTimer > 0 ? 0.5 : 1); // v2 frenzy: double fire rate
     }
     // Engine trail
     if (Math.random() < 0.5) {
@@ -1225,6 +1236,16 @@
       ctx.textAlign = 'left';
       ctx.fillText('连击 ×' + combo, 16, 62);
     }
+    if (frenzyTimer > 0) { // v2 frenzy HUD + countdown bar
+      ctx.fillStyle = '#ff7b00';
+      ctx.font = 'bold 16px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('🔥 狂热爆发 ' + frenzyTimer.toFixed(1) + 's', 16, 84);
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fillRect(16, 104, 140, 6);
+      ctx.fillStyle = '#ff7b00';
+      ctx.fillRect(16, 104, 140 * clamp(frenzyTimer / 5, 0, 1), 6);
+    }
     ctx.restore();
     // Boss bar
     if (boss && bossActive) {
@@ -1468,6 +1489,8 @@
     get boss() { return boss; },
     get upgradeChoices() { return upgradeChoices; },
     get player() { return player; },
+    get combo() { return combo; },
+    get frenzyTimer() { return frenzyTimer; },
     start: startGame,
     update: update,
     render: render,
